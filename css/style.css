@@ -380,3 +380,11 @@ dialog h3 { margin: 18px 0 6px; font-size: 15px; }
 .cards div { background: var(--panel); padding: 14px; border-radius: 14px; line-height: 1.5; font-size: 13px; }
 .cards b { display: block; font-size: 14px; margin-bottom: 4px; }
 dialog:focus-visible { outline: none; }
+
+.chart { overflow: visible; }
+
+/* la X ha il suo spazio */
+dialog form { float: none; position: absolute; top: 24px; right: 24px; }
+#body h2 { padding-right: 52px; }
+#body > .field:first-child { width: calc(100% - 52px); height: 42px; margin-bottom: 16px; }
+dialog form button { margin-top: 4px; }

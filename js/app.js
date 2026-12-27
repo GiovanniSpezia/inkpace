@@ -206,8 +206,10 @@ function status() {
 function tick() {
   const sec = Math.floor(elapsed());
   if (sec > game.samples.length) {
-    game.samples.push({ wpm: score().wpm, raw: (game.keys - game.last) * 12 });
+    game.samples.push({ wpm: score().wpm, raw: (game.keys - game.last) * 12,
+      errors: (game.errors || 0) - (game.counted || 0), });
     game.last = game.keys;
+    game.counted = game.errors || 0;
   }
   status();
   if (settings.mode === "time" && elapsed() >= settings.time) finish();
@@ -224,6 +226,12 @@ function click(ok) {
   o.stop(audio.currentTime + 0.03);
 }
 
+// segno il punto dell'errore, resta anche se poi correggo
+function markMistake(position) {
+  game.mistakes = game.mistakes || {};
+  game.mistakes[game.i + "-" + position] = true;
+  game.errors = (game.errors || 0) + 1;
+}
 // qui gestisco la scrittura
 input.addEventListener("input", () => {
   if (game.done) return;
@@ -239,6 +247,7 @@ input.addEventListener("input", () => {
   if (v.length > old.length) {
     for (let j = old.length; j < v.length; j++) {
       const ok = settings.mode === "zen" || v[j] === t[j];
+      if (!ok) markMistake(j);
       game.keys++;
       ok
         ? game.good++
@@ -311,6 +320,10 @@ function finish() {
         : Math.round(elapsed() * 10) / 10,
     r = score();
   if (!game.samples.length) game.samples.push({ wpm: r.wpm, raw: r.raw });
+  // errori fatti dopo l'ultimo secondo intero
+  const lastSample = game.samples[game.samples.length - 1];
+  lastSample.errors = (lastSample.errors || 0) + (game.errors || 0) - (game.counted || 0);
+  game.counted = game.errors || 0;
   const raws = game.samples.map((s) => s.raw),
     avg = raws.reduce((a, b) => a + b, 0) / raws.length;
   const dev = Math.sqrt(
@@ -339,6 +352,15 @@ function finish() {
     n = game.samples.length;
   const line = (k, c) =>
     `<polyline fill="none" stroke="var(${c})" stroke-width="2" vector-effect="non-scaling-stroke" points="${(n > 1 ? game.samples : [game.samples[0], game.samples[0]]).map((s, i) => `${(i / Math.max(1, n - 1)) * 600},${190 - (s[k] / max) * 180}`).join(" ")}"/>`;
+  // un pallino rosso dove ho sbagliato (path cortissimo = punto tondo)
+  const dots = game.samples
+    .map((s, i) => {
+      if (!s.errors) return "";
+      const x = n > 1 ? (i / (n - 1)) * 600 : 300;
+      const y = 190 - (s.raw / max) * 180;
+      return `<path d="M${x} ${y}h0.01" stroke="var(--err)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"><title>${s.errors} mistakes</title></path>`;
+    })
+    .join("");
   const miss = Object.entries(game.missed)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
@@ -355,8 +377,8 @@ function finish() {
   ]
     .map(([a, b]) => `<div>${a}<b>${b}</b></div>`)
     .join("")}</div>
-  <svg class="chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Speed per second">${line("raw", "--muted")}${line("wpm", "--accent")}</svg>
-  <p>Chart peak ${max} wpm. Accent line: speed. Grey line: raw.</p><p>${miss ? "Most missed keys: " + miss : "No missed keys."}</p><button id="next">Next test</button>`;
+  <svg class="chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Speed per second">${line("raw", "--muted")}${line("wpm", "--accent")}${dots}</svg>
+  <p>Chart peak ${max} wpm. Accent line: speed. Grey line: raw. Red dots: mistakes.</p><p>${miss ? "Most missed keys: " + miss : "No missed keys."}</p><button id="next">Next test</button>`;
   select("#test").hidden = true;
   select("#result").hidden = false;
   select("#next").onclick = () => reset();
