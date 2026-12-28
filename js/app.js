@@ -21,6 +21,7 @@ const save = (k, v) => {
 const escapeText = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const settings = Object.assign(
   {
+    lang: "en",
     mode: "time",
     time: 30,
     count: 25,
@@ -31,10 +32,16 @@ const settings = Object.assign(
     caret: "line",
     sound: false,
     live: true,
-    custom: "Type your own text here and practise it as often as you like.",
+    custom: "",
   },
   load("ip-cfg", {}),
 );
+if (!TEXTS[settings.lang]) settings.lang = "en";
+// il vecchio testo predefinito segue la lingua scelta
+if (Object.values(TEXTS).some((x) => x.customDefault === settings.custom)) settings.custom = "";
+// traduzione nella lingua scelta
+const tr = (key) => TEXTS[settings.lang][key];
+const customText = () => settings.custom || tr("customDefault");
 const input = select("#input"),
   wordsBox = select("#words"),
   modal = select("#modal");
@@ -53,10 +60,10 @@ function word(i) {
   let w =
     settings.nums && Math.random() < 0.12
       ? String((Math.random() * 1000) | 0)
-      : pickRandom(WORDS);
+      : pickRandom(WORDS[settings.lang]);
   if (settings.punct) {
     if (!i || /[.?!]$/.test(game.words[i - 1] || ""))
-      w = w[0].toUpperCase() + w.slice(1);
+      if (/^[a-z]/.test(w)) w = w[0].toUpperCase() + w.slice(1);
     const r = Math.random();
     if (r < 0.1) w += ".";
     else if (r < 0.18) w += ",";
@@ -135,9 +142,9 @@ function reset(quote) {
     const [a, b] = QUOTE_LENGTHS[settings.len];
     const text =
       m === "custom"
-        ? settings.custom
+        ? customText()
         : quote ||
-          pickRandom(QUOTES.filter((q) => q.length >= a && q.length <= b));
+          pickRandom(QUOTES[settings.lang].filter((q) => q.length >= a && q.length <= b));
     game.words = text.trim().split(/\s+/);
     game.words.forEach(addEl);
   } else if (m === "zen") {
@@ -158,7 +165,7 @@ function reset(quote) {
 }
 
 function renderBar() {
-  const btn = (k, v, label = v) =>
+  const btn = (k, v, label = tr(v) || v) =>
     `<button data-k="${k}" data-v="${v}" class="${settings[k] === v ? "on" : ""}">${label}</button>`;
   const off = ["time", "words"].includes(settings.mode) ? "" : "disabled";
   const sub = {
@@ -166,12 +173,12 @@ function renderBar() {
     words: [10, 25, 50, 100].map((n) => btn("count", n)),
     quote: [
       ...Object.keys(QUOTE_LENGTHS).map((l) => btn("len", l)),
-      '<button data-open="search">search</button>',
+      `<button data-open="search">${tr("search")}</button>`,
     ],
-    custom: ['<button data-open="custom">edit text</button>'],
+    custom: [`<button data-open="custom">${tr("editText")}</button>`],
   }[settings.mode];
   select("#bar").innerHTML =
-    `<div class="group">${["punct", "nums"].map((k) => `<button data-toggle="${k}" class="${settings[k] ? "on" : ""}" ${off}>${k === "punct" ? "punctuation" : "numbers"}</button>`).join("")}</div>
+    `<div class="group">${["punct", "nums"].map((k) => `<button data-toggle="${k}" class="${settings[k] ? "on" : ""}" ${off}>${tr(k)}</button>`).join("")}</div>
   <div class="group">${["time", "words", "quote", "zen", "custom"].map((m) => btn("mode", m)).join("")}</div>${sub ? `<div class="group">${sub.join("")}</div>` : ""}`;
 }
 
@@ -198,7 +205,7 @@ function status() {
     settings.mode === "time"
       ? Math.max(0, Math.ceil(settings.time - elapsed()))
       : settings.mode === "zen"
-        ? `${game.i} words`
+        ? `${game.i} ${tr("wordsCount")}`
         : `${game.i}/${game.words.length}`;
   select("#live").textContent =
     settings.live && game.start ? `${score().wpm} wpm, ${score().acc}%` : "";
@@ -309,6 +316,16 @@ input.addEventListener("keydown", (e) => {
 });
 input.addEventListener("paste", (e) => e.preventDefault());
 
+// nome del test nella lingua scelta
+const modeName = (mode) => mode.split(" ").map((part) => tr(part) || part).join(" ");
+// scrive i testi fissi della pagina
+function translate() {
+  document.documentElement.lang = settings.lang;
+  document.title = tr("title");
+  document.querySelectorAll("[data-i18n]").forEach((el) => (el.innerHTML = tr(el.dataset.i18n)));
+  input.setAttribute("aria-label", tr("typeHere"));
+  select("#modal form button").setAttribute("aria-label", tr("close"));
+}
 // schermata dei risultati
 function finish() {
   if (game.done) return;
@@ -343,10 +360,10 @@ function finish() {
     .join(" ")
     .trim();
   const hist = loadHistory(),
-    pb = hist.filter((h) => h.mode === mode).every((h) => r.wpm > h.wpm);
+    pb = hist.filter((h) => h.mode === mode && (h.lang || "en") === settings.lang).every((h) => r.wpm > h.wpm);
   save(
     "ip-hist",
-    [{ ...r, mode, time, date: Date.now() }, ...hist].slice(0, 200),
+    [{ ...r, mode, lang: settings.lang, time, date: Date.now() }, ...hist].slice(0, 200),
   );
   const max = Math.max(10, ...game.samples.flatMap((s) => [s.wpm, s.raw])),
     n = game.samples.length;
@@ -358,7 +375,7 @@ function finish() {
       if (!s.errors) return "";
       const x = n > 1 ? (i / (n - 1)) * 600 : 300;
       const y = 190 - (s.raw / max) * 180;
-      return `<path d="M${x} ${y}h0.01" stroke="var(--err)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"><title>${s.errors} mistakes</title></path>`;
+      return `<path d="M${x} ${y}h0.01" stroke="var(--err)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"><title>${s.errors} ${tr("mistakes")}</title></path>`;
     })
     .join("");
   const miss = Object.entries(game.missed)
@@ -367,18 +384,18 @@ function finish() {
     .map(([k, v]) => `<kbd>${escapeText(k)}</kbd> ×${v}`)
     .join("  ");
   select("#result").innerHTML =
-    `${pb ? "<p>New personal best</p>" : ""}<div class="big">${r.wpm} wpm</div>
+    `${pb ? `<p>${tr("newBest")}</p>` : ""}<div class="big">${r.wpm} wpm</div>
   <div class="stats">${[
-    ["accuracy", r.acc + "%"],
-    ["raw", r.raw],
-    ["consistency", cons + "%"],
-    ["time", time + "s"],
-    ["test", mode],
+    [tr("accuracy"), r.acc + "%"],
+    [tr("raw"), r.raw],
+    [tr("consistency"), cons + "%"],
+    [tr("duration"), time + "s"],
+    [tr("test"), modeName(mode)],
   ]
     .map(([a, b]) => `<div>${a}<b>${b}</b></div>`)
     .join("")}</div>
-  <svg class="chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Speed per second">${line("raw", "--muted")}${line("wpm", "--accent")}${dots}</svg>
-  <p>Chart peak ${max} wpm. Accent line: speed. Grey line: raw. Red dots: mistakes.</p><p>${miss ? "Most missed keys: " + miss : "No missed keys."}</p><button id="next">Next test</button>`;
+  <svg class="chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="${tr("chartLabel")}">${line("raw", "--muted")}${line("wpm", "--accent")}${dots}</svg>
+  <p>${tr("legend")(max)}</p><p>${miss ? tr("missed") + " " + miss : tr("noMissed")}</p><button id="next">${tr("next")}</button>`;
   select("#test").hidden = true;
   select("#result").hidden = false;
   select("#next").onclick = () => reset();
@@ -391,6 +408,7 @@ function apply() {
     caret: settings.caret,
   });
   save("ip-cfg", settings);
+  translate();
 }
 // menu dei comandi
 function commands() {
@@ -400,26 +418,16 @@ function commands() {
     reset();
   };
   return [
-    ["Restart test", () => reset()],
-    ...["time", "words", "quote", "zen", "custom"].map((m) => [
-      `Mode: ${m}`,
-      set("mode", m),
-    ]),
-    ...["black", "white", "black orange", "white orange"].map((t) => [`Theme: ${t}`, set("theme", t)]),
-    ...["line", "block", "underline"].map((c) => [
-      `Caret: ${c}`,
-      set("caret", c),
-    ]),
+    [tr("restartTest"), () => reset()],
+    ["Language / Lingua: English", set("lang", "en")],
+    ["Language / Lingua: Italiano", set("lang", "it")],
+    ...["time", "words", "quote", "zen", "custom"].map((m) => [`${tr("mode")}: ${tr(m)}`, set("mode", m)]),
+    ...["black", "white", "black orange", "white orange"].map((x) => [`${tr("theme")}: ${tr("themes")[x]}`, set("theme", x)]),
+    ...["line", "block", "underline"].map((c) => [`${tr("caret")}: ${tr("carets")[c]}`, set("caret", c)]),
+    [tr(settings.sound ? "soundOff" : "soundOn"), set("sound", !settings.sound)],
+    [tr(settings.live ? "liveOff" : "liveOn"), set("live", !settings.live)],
     [
-      `Key sounds: turn ${settings.sound ? "off" : "on"}`,
-      set("sound", !settings.sound),
-    ],
-    [
-      `Live speed: turn ${settings.live ? "off" : "on"}`,
-      set("live", !settings.live),
-    ],
-    [
-      "Full screen",
+      tr("fullScreen"),
       () =>
         document.fullscreenElement
           ? document.exitFullscreen()
@@ -449,7 +457,7 @@ function list(items, placeholder) {
           (x, i) =>
             `<button class="item ${i === sel ? "on" : ""}" data-i="${i}">${escapeText(x[0])}</button>`,
         )
-        .join("") || "<p>No matches. Try another word.</p>";
+        .join("") || `<p>${tr("noMatches")}</p>`;
     select("#list .on")?.scrollIntoView({ block: "nearest" });
   };
   q.oninput = () => {
@@ -481,11 +489,9 @@ function open(name) {
     // popup con le mie informazioni
     b.innerHTML = `<div class="profile">
         <span class="avatar">GS</span>
-        <div><h2>Giovanni Spezia</h2><p class="sub">Developer and cybersecurity student</p></div>
+        <div><h2>Giovanni Spezia</h2><p class="sub">${tr("role")}</p></div>
       </div>
-      <p>Hi! I study network security at the University of Milan. I like understanding how systems work and learning how to protect them.</p>
-      <p>I also build websites, apps and Minecraft plugins, and I am the founder of MythicMaster, a Dungeons &amp; Dragons community.</p>
-      <div class="tags"><span>Cybersecurity</span><span>Development</span><span>Calisthenics</span></div>
+      ${tr("author")}
       <div class="social">
         <a href="https://giospezia.it" target="_blank" rel="noopener">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
@@ -497,29 +503,15 @@ function open(name) {
         </a>
       </div>`;
   }
-  if (name === "commands") list(commands(), "Search settings and commands");
+  if (name === "commands") list(commands(), tr("searchCommands"));
   if (name === "search")
     list(
-      QUOTES.map((t) => [t, () => reset(t)]),
-      "Search quotes",
+      QUOTES[settings.lang].map((x) => [x, () => reset(x)]),
+      tr("searchQuotes"),
     );
-  if (name === "info") {
-    b.innerHTML = `<h2>About Inkpace</h2>
-      <p class="sub">A calm place to practise typing in English.</p>
-      <p>Inkpace is a personal project by Giovanni Spezia, built with plain HTML, CSS and JavaScript. The idea is simple: no accounts, no ads, just you and the words.</p>
-      <div class="cards">
-        <div><b>Five modes</b>Time, words, quote, zen and your own custom text.</div>
-        <div><b>Your style</b>Four themes, three carets and optional key sounds.</div>
-        <div><b>Your progress</b>Live speed, charts, missed keys and personal bests.</div>
-        <div><b>Private</b>Settings and records stay in this browser.</div>
-      </div>
-      <h3>How the score works</h3>
-      <p>WPM counts the characters in correct words, divided by five, per minute. Raw counts every keystroke. Accuracy is the share of correct keystrokes.</p>
-      <h3>Shortcuts</h3>
-      <p><kbd>Tab</kbd> then <kbd>Enter</kbd> restarts, <kbd>Esc</kbd> opens commands, <kbd>Shift</kbd> + <kbd>Enter</kbd> ends zen mode.</p>`;
-  }
+  if (name === "info") b.innerHTML = tr("info");
   if (name === "custom") {
-    b.innerHTML = `<h2>Your text</h2><textarea class="field" rows="7">${escapeText(settings.custom)}</textarea><button class="on">Use this text</button>`;
+    b.innerHTML = `<h2>${tr("yourText")}</h2><textarea class="field" rows="7">${escapeText(customText())}</textarea><button class="on">${tr("useText")}</button>`;
     b.querySelector("button").onclick = () => {
       const v = b.querySelector("textarea").value.trim();
       if (!v) return;
@@ -533,20 +525,21 @@ function open(name) {
     const h = loadHistory(),
       best = {};
     h.forEach((x) => {
-      if (!best[x.mode] || x.wpm > best[x.mode].wpm) best[x.mode] = x;
+      const key = x.mode + (x.lang || "en");
+      if (!best[key] || x.wpm > best[key].wpm) best[key] = x;
     });
     const table = (a) =>
-      `<table><tr><th>Test</th><th>WPM</th><th>Accuracy</th><th>Date</th></tr>${a.map((x) => `<tr><td>${escapeText(x.mode)}</td><td>${x.wpm}</td><td>${x.acc}%</td><td>${new Date(x.date).toLocaleDateString("en-GB")}</td></tr>`).join("")}</table>`;
+      `<table><tr><th>${tr("test")}</th><th>${tr("wpm")}</th><th>${tr("acc")}</th><th>${tr("date")}</th></tr>${a.map((x) => `<tr><td>${escapeText(modeName(x.mode))} (${x.lang === "it" ? "IT" : "EN"})</td><td>${x.wpm}</td><td>${x.acc}%</td><td>${new Date(x.date).toLocaleDateString(tr("locale"))}</td></tr>`).join("")}</table>`;
     b.innerHTML = h.length
-      ? `<h2>Personal bests</h2>${table(Object.values(best))}<p></p><h2>Last 10 of ${h.length} tests</h2>${table(h.slice(0, 10))}<button id="clear">Delete records</button>`
-      : "<h2>Records</h2><p>No records yet. Finish a test to see it here.</p>";
+      ? `<h2>${tr("bests")}</h2>${table(Object.values(best))}<p></p><h2>${tr("lastTests")(h.length)}</h2>${table(h.slice(0, 10))}<button id="clear">${tr("deleteRecords")}</button>`
+      : `<h2>${tr("records")}</h2><p>${tr("noRecords")}</p>`;
     const c = select("#clear");
     if (c)
       c.onclick = () => {
-        if (c.textContent === "Click again to delete") {
+        if (c.textContent === tr("confirmDelete")) {
           save("ip-hist", []);
           modal.close();
-        } else c.textContent = "Click again to delete";
+        } else c.textContent = tr("confirmDelete");
       };
   }
 }

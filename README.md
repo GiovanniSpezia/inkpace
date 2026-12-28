@@ -2,10 +2,11 @@
 
 # Inkpace
 
-A calm, minimal place to practise typing in English. No accounts, no ads, just you and the words.
+A calm, minimal place to practise typing in English and Italian. No accounts, no ads, just you and the words.
 
 ## Features
 
+- **Two languages:** English and Italian, for both the interface and the texts (Settings or `Esc`)
 - **Five modes:** time, words, quote, zen and custom text
 - **Options:** punctuation, numbers, quote length and quote search
 - **Live feedback:** WPM, accuracy, smooth caret and Caps Lock warning
@@ -34,6 +35,7 @@ inkpace/
 ├── css/style.css
 ├── js/app.js      # app logic
 ├── js/data.js     # words and quotes
+├── js/i18n.js     # interface texts (EN, IT)
 ├── js/protect.js  # blocks Ctrl+U and right click
 ├── img/           # icon and banner
 ```

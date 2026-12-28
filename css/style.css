@@ -388,3 +388,18 @@ dialog form { float: none; position: absolute; top: 24px; right: 24px; }
 #body h2 { padding-right: 52px; }
 #body > .field:first-child { width: calc(100% - 52px); height: 42px; margin-bottom: 16px; }
 dialog form button { margin-top: 4px; }
+
+/* barra di scorrimento del sito, segue il tema */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 40%, var(--bg)) transparent; }
+/* Chrome, Brave, Edge e Safari: barra sottile e arrotondata, senza frecce */
+@supports selector(::-webkit-scrollbar) {
+  * { scrollbar-width: auto; scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 65%, var(--bg)); }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
+#list { padding-right: 8px; }
+dialog { overflow-x: hidden; }
